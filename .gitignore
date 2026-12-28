@@ -1,0 +1,9 @@
+*.tmp
+*.log
+*.csv
+.env*
+node_modules/
+experiments/
+public/
+.DS_Store
+Thumbs.db
