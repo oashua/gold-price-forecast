@@ -6,10 +6,8 @@
   --line:#e3dac6;
   --brass:#82570a;
   --gold:#f4cf6f;
-  --brush:repeating-linear-gradient(0deg,#532f000d 0 1px,#fff5c40f 1px 2px,transparent 2px 4px,#633c0008 4px 5px,transparent 5px 7px);
-  --metal:linear-gradient(112deg,#c6922f 0%,#f2cb66 12%,#ffeb9e 24%,#edc255 37%,#dba437 49%,#f4ca5d 63%,#ffe99d 76%,#edbd48 90%,#d59b28);
-  --button:linear-gradient(113deg,#dfad3e,#ffdf83 47%,#edbc4b 84%,#dba438);
-  --cycle:10s;
+  --matte:#e6bb56;
+  --cycle:48s;
 }
 *{box-sizing:border-box;border-radius:0}
 body{margin:0;background:#f6f3eb;color:var(--ink);font:14px/1.7 Arial,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
@@ -25,28 +23,25 @@ h1,h2{margin:0}
 h1{font-size:26px}
 h2{font-size:18px}
 small,.muted{color:var(--muted);font-size:13px}
-header,.dark,#unitToggle{position:relative;isolation:isolate;overflow:hidden}
-header{background:var(--brush),var(--metal);border-bottom:1px solid #a97a1b;box-shadow:inset 0 1px #fff5bd,inset 0 -2px #fff0a5a3,0 2px 6px #7253000d}
+header,.dark{position:relative;isolation:isolate;overflow:hidden}
+header{background:var(--matte);border-bottom:1px solid #aa7c1c}
 nav{min-height:76px;gap:32px;font-weight:600}
 nav strong{display:flex;align-items:center;gap:11px;margin-right:auto;font-size:21px;line-height:1.35;letter-spacing:1px}
 nav strong small{display:block;color:#4e370f;font:600 10px/1.5 Georgia,serif;letter-spacing:2.45px}
 nav a:hover{color:#221904}
-nav button{border:1px solid #4d310f9c;padding:5px 15px;background:#fff5c538}
+nav button{border:1px solid #4d310f9c;padding:5px 15px}
 nav button:hover{background:var(--ink);color:var(--gold)}
 .engraving{position:absolute;pointer-events:none;z-index:-1;fill:none}
 header .engraving{
-  width:680px;height:204px;top:50%;left:40%;transform:translate(-50%,-50%);color:#7e5000;opacity:.23;
+  width:760px;height:228px;top:50%;left:43%;transform:translate(-50%,-50%);color:#714803;opacity:.23;
   mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)
 }
-/* Only the reflected light moves, behind the text and outside the charts. */
-header::after,.dark::after,#unitToggle::after{
-  content:"";position:absolute;z-index:-1;pointer-events:none;inset:-15% auto -15% 0;width:56%;
-  background:linear-gradient(105deg,transparent 10%,#fff9cd35 37%,#fffde4a3 46%,#fff8c43b 51%,#ffffeb7d 56%,transparent 77%);
-  animation:glint var(--cycle) ease-in-out infinite;
-}
-@keyframes glint{
-  0%{transform:translateX(-105%)}
-  60%,100%{transform:translateX(185%)}
+/* Move only the two engraved line patterns. Keep the frame and ink fixed. */
+.engraving > g{animation:drift var(--cycle) ease-in-out -12s infinite}
+.engraving > g+g{animation-delay:-36s}
+@keyframes drift{
+  0%,100%{transform:translate(-22px,-3px)}
+  50%{transform:translate(22px,3px)}
 }
 .intro{margin:23px 0 16px;gap:4px 16px}
 .intro h1{display:flex;align-items:center;gap:13px}
@@ -60,12 +55,11 @@ section{background:#fffefa;border:1px solid #ddd2b9;padding:23px;min-width:0;box
 .up{color:#c33e34}
 .down{color:#0e795d}
 #stats b{font-size:15px}
-.cny{background:linear-gradient(110deg,#f8ebc6 0%,#fcf7e7 48%,#f7edd1);border:1px solid #ebd8a4;padding:9px 12px;margin-top:14px;gap:6px 15px}
+.cny{background:#faf2dc;border:1px solid #ebd8a4;padding:9px 12px;margin-top:14px;gap:6px 15px}
 .cny small{font-size:12px;color:#635337}
 #unitToggle{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;font-size:13px;font-weight:600;white-space:nowrap}
-#unitToggle,.tools .on{background:var(--brush),var(--button);color:#2d1d03;box-shadow:inset 0 0 0 1px #bd8d27,inset 0 2px #fff4b5}
-#unitToggle::after{animation-delay:-1s;opacity:.75}
-#unitToggle:hover,.tools .on:hover{filter:brightness(1.05);box-shadow:inset 0 0 0 1px #79510a,inset 0 2px #fff4b5}
+#unitToggle,.tools .on{background:var(--matte);color:#2d1d03;box-shadow:inset 0 0 0 1px #bc902e}
+#unitToggle:hover,.tools .on:hover{background:#dbac41;box-shadow:inset 0 0 0 1px #79510a}
 #unitToggle svg{width:17px;height:17px;stroke:currentColor;transition:transform .2s}
 #unitToggle[aria-pressed="true"] svg{transform:rotate(180deg)}
 #unitToggle:disabled{opacity:.6}
@@ -85,13 +79,10 @@ section{background:#fffefa;border:1px solid #ddd2b9;padding:23px;min-width:0;box
 canvas{width:100%;height:320px;display:block;cursor:crosshair;touch-action:pan-y}
 #averages{font-size:13px}
 .dark{
-  background:radial-gradient(ellipse at 100% 0,#6f501b65,transparent 60%),
-    linear-gradient(128deg,#312711 0%,#201b12 42%,#191712 77%,#30230c 110%);
+  background:#241f16;
   color:#fff9ea;border:1px solid #73501b;box-shadow:inset 0 0 0 4px #201b1280,inset 0 0 0 5px #cfad5b59;
   padding:26px 25px;
 }
-.dark::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--brush);opacity:.27}
-.dark::after{animation-delay:-6s;opacity:.11;width:65%;background:linear-gradient(107deg,transparent 18%,#d5a64466 40%,#ffdf89 51%,#deab3755 55%,transparent 78%)}
 .dark .engraving{width:145%;height:auto;bottom:-7%;right:-34%;color:#f5c253;opacity:.22}
 .dark .row{gap:5px}
 .gold{color:var(--gold)}
@@ -172,7 +163,7 @@ footer{padding:22px 0 40px}
   #conversion b{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){
-  header::after,.dark::after,#unitToggle::after{animation:none;display:none}
+  .engraving > g{animation:none}
   #unitToggle svg{transition:none}
 }
 </style>
@@ -194,8 +185,8 @@ footer{padding:22px 0 40px}
     <use href="#waves" y="50"/>
    </g>
   </defs>
-  <use href="#guilloche"/>
-  <use href="#guilloche" transform="translate(35 112) scale(1 -.65)" opacity=".68"/>
+  <g><use href="#guilloche"/></g>
+  <g><use href="#guilloche" transform="translate(35 112) scale(1 -.65)" opacity=".68"/></g>
  </svg>
  <nav>
   <strong>
@@ -223,7 +214,10 @@ footer{padding:22px 0 40px}
 <div class="muted" id="readout"></div><canvas id="chart" aria-label="黄金日线价格图"></canvas>
 <div class="row"><div id="averages"></div><small id="chartHint"></small></div></section>
 <section class="dark">
-<svg class="engraving" aria-hidden="true" viewBox="0 0 600 180"><use href="#guilloche"/><use href="#guilloche" transform="translate(40 160) scale(1 -.69)" opacity=".6"/></svg>
+<svg class="engraving" aria-hidden="true" viewBox="0 0 600 180">
+ <g><use href="#guilloche"/></g>
+ <g><use href="#guilloche" transform="translate(6 160) scale(1 -.69)" opacity=".6"/></g>
+</svg>
 <div class="row"><h2>走势研判</h2><span class="gold" id="analysisUnit">日线技术面</span></div><div id="analysis"></div></section></div>
 <div class="grid lower"><section id="learn"><div class="row"><h2>K 线课堂<small id="lessonUnit"></small></h2><button id="dailyLink">切换到日 K 练习 ↗</button></div><div class="example" id="lesson"></div>
 <details open><summary>01　先看实体，谁占上风？</summary>粗柱两端是开盘和收盘。红柱从下往上读，绿柱从上往下读。实体越长，开收差越大。当天涨跌幅则与前一天收盘比较，所以红柱也可能当日下跌。</details>
