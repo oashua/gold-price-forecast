@@ -70,7 +70,7 @@ function plotMinutes(canvas, points, cursor) {
   ctx.scale(scale, scale)
   ctx.font = '12px Arial'
   const right = width - 70, bottom = height - 35, left = 5
-  const priceColor = '#126658', avgColor = '#bf8118'
+  const priceColor = '#a66c00', avgColor = '#586682'
   const first = points[0][0], end = points.at(-1)[0]
   const values = points.flatMap(r => r[2] == null ? [r[1]] : [r[1],r[2]])
   const low = Math.min(...values), high = Math.max(...values)
@@ -87,8 +87,8 @@ function plotMinutes(canvas, points, cursor) {
   }
   for(let i=0;i<=5;i++){
     const value=low-pad+i*(high-low+pad*2)/5
-    stroke(left,y(value),right,y(value),'#e2ebe5')
-    ctx.fillStyle='#60756c'
+    stroke(left,y(value),right,y(value),'#eae3d4')
+    ctx.fillStyle='#716652'
     ctx.fillText(f(value),right+9,y(value)+4)
   }
   const target=(end-first)/60000/Math.max(1,Math.floor((right-left)/70))
@@ -100,16 +100,17 @@ function plotMinutes(canvas, points, cursor) {
   if(end>first)ticks.push(end)
   for(const t of ticks){
     const xx=x(t)
-    stroke(xx,12,xx,bottom,'#f0f3ee')
-    ctx.fillStyle='#60756c'
+    stroke(xx,12,xx,bottom,'#f4eee2')
+    ctx.fillStyle='#716652'
     ctx.textAlign=t===first?'left':t===end?'right':'center'
     ctx.fillText(beijing(t).slice(11),xx,bottom+21)
   }
   ctx.textAlign='left'
   const fade=ctx.createLinearGradient(0,12,0,bottom)
-  fade.addColorStop(0,'rgba(23,138,110,.19)')
-  fade.addColorStop(1,'rgba(23,138,110,.01)')
-  ctx.lineJoin='round'
+  fade.addColorStop(0,'rgba(230,164,19,.34)')
+  fade.addColorStop(1,'rgba(240,182,46,.025)')
+  ctx.lineJoin='miter'
+  ctx.miterLimit=2
   // Draw disjoint segments across missing minutes instead of interpolating outages.
   function series(field,color,weight,area){
     let start=null,last=null
@@ -137,27 +138,26 @@ function plotMinutes(canvas, points, cursor) {
     }
     finish()
   }
-  series(1,priceColor,1.6,true)
+  series(1,priceColor,1.8,true)
   series(2,avgColor,1.7,false)
   const desired=cursor==null?end:first+(end-first)*(cursor-left)/Math.max(1,right-left)
   const selected=points.reduce((a,b)=>Math.abs(b[0]-desired)<Math.abs(a[0]-desired)?b:a)
   const xx=x(selected[0]),yy=y(selected[1])
   ctx.setLineDash([4,4])
-  if(cursor!=null)stroke(xx,12,xx,bottom,'#77988b')
-  stroke(left,yy,right,yy,'#77988b')
+  if(cursor!=null)stroke(xx,12,xx,bottom,'#998156')
+  stroke(left,yy,right,yy,'#998156')
   ctx.setLineDash([])
-  ctx.fillStyle=priceColor
+  ctx.fillStyle='#664405'
   ctx.fillRect(right+3,yy-10,67,20)
   ctx.fillStyle='white'
   ctx.fillText(f(selected[1]),right+9,yy+4)
   for(const row of [points.at(-1),selected]){
-    ctx.beginPath()
-    ctx.arc(x(row[0]),y(row[1]),4,0,2*Math.PI)
-    ctx.fillStyle=priceColor
-    ctx.fill()
+    const px=x(row[0])-3.5,py=y(row[1])-3.5
+    ctx.fillStyle='#664405'
+    ctx.fillRect(px,py,7,7)
     ctx.strokeStyle='white'
     ctx.lineWidth=1.5
-    ctx.stroke()
+    ctx.strokeRect(px,py,7,7)
   }
   if(cursor!=null){
     const offset=Math.max(0,Math.min(xx-24,right-48))
