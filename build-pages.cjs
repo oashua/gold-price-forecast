@@ -1,9 +1,10 @@
 const fs = require('node:fs')
-const {loadSeries, exchangeRates} = require('./server.cjs')
+const {loadSeries, exchangeRates, loadMinutes} = require('./server.cjs')
 const {getMarket} = require('./market.cjs')
 
 const sources = {
   prices: () => loadSeries(0),
+  intraday: loadMinutes,
   fx: exchangeRates,
   news: () => loadSeries(1),
   flash: async () => (await getMarket('/flash')).rows,
@@ -38,13 +39,14 @@ function mergeHeadlines(items, previous = []) {
 async function build() {
   const previous = await lastBuild()
   const bootstrap = JSON.parse(fs.readFileSync('snapshot.js', 'utf8').split('window.seed=')[1])
-  const fallback = {prices: bootstrap[0], news: bootstrap[1], fx: {'2026-12-24': 7.1433 / 1.0695}, flash: [], gold: []}
+  const fallback = {intraday: [], prices: bootstrap[0], news: bootstrap[1], fx: {'2026-12-24': 7.1433 / 1.0695}, flash: [], gold: []}
   const bundle = {version: 1}
   await Promise.all(Object.entries(sources).map(async ([key, collect]) => {
     const old = previous[key] || {data: fallback[key], checked: null}
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         let data = await collect()
+        if (key === 'intraday' && data.at(-1)[0] < old.data.at(-1)?.[0]) throw Error('Older minute series')
         if (key === 'prices' && data.at(-1)[0] < old.data.at(-1)[0]) throw Error('Older price series')
         if (key === 'flash' || key === 'gold') data = mergeHeadlines(data, old.data)
         bundle[key] = {data, checked: Date.now(), stale: false}
@@ -64,6 +66,7 @@ async function build() {
   console.log('Market date', bundle.prices.data.at(-1)[0])
   fs.mkdirSync('public', {recursive: true})
   fs.copyFileSync('index.html', 'public/index.html')
+  fs.copyFileSync('intraday.js', 'public/intraday.js')
   fs.writeFileSync('public/market.json', JSON.stringify(bundle))
   // Only the initial chart and announcement fallback are needed before the first JSON request.
   const seed = JSON.stringify([bundle.prices.data, bundle.news.data]).replaceAll('<', '\\u003c')

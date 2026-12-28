@@ -1,0 +1,170 @@
+'use strict'
+
+const minuteURL = 'https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20data=/GlobalFuturesService.getGlobalFuturesMinLine?symbol=GC&type=1'
+
+// The first row prefixes the usual six fields with four session fields.
+// Use full Beijing timestamps, including the calendar date after midnight.
+function parseMinutes(rows, now = Date.now()) {
+  if (!Array.isArray(rows) || rows.length > 1600) throw Error('Invalid minute series')
+  const byTime = new Map()
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length < 6) continue
+    const stamp = row.at(-1)
+    if (typeof stamp !== 'string' || !/^\d{4}-\d\d-\d\d \d\d:\d\d:00$/.test(stamp)) continue
+    const ms = Date.parse(stamp.replace(' ', 'T') + '+08:00')
+    const price = Number(row.at(-5)), mean = Number(row.at(-2))
+    if (!Number.isFinite(ms) || ms > now + 60000 || !(price > 0 && Number.isFinite(price))) continue
+    byTime.set(ms, [ms, price, mean > 0 && Number.isFinite(mean) ? mean : null])
+  }
+  const points = [...byTime.values()].sort((a, b) => a[0] - b[0])
+  if (!points.length || points.at(-1)[0] - points[0][0] >= 86400000) throw Error('No valid trading session')
+  return points
+}
+
+function parseMinuteResponse(body) {
+  const raw = JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1))
+  return parseMinutes(raw.minLine_1d)
+}
+
+if (typeof module !== 'undefined') module.exports = {minuteURL, parseMinutes, parseMinuteResponse}
+
+// Sina offers this series as JSONP. On Pages run it only in a short-lived,
+// opaque-origin frame, never in the dashboard's own JS or storage context.
+function publicMinutes() {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement('iframe')
+    frame.hidden = true
+    frame.setAttribute('sandbox', 'allow-scripts')
+    frame.setAttribute('credentialless', '')
+    frame.referrerPolicy = 'no-referrer'
+    const nonce = crypto.randomUUID().replaceAll('-', '')
+    const target = JSON.stringify(location.origin)
+    const timer = setTimeout(() => finish(Error('Minute request timed out')), 10000)
+    function finish(error, series) {
+      clearTimeout(timer)
+      window.removeEventListener('message', receive)
+      frame.remove()
+      if (error) reject(error)
+      else resolve(series)
+    }
+    function receive(event) {
+      if (event.source !== frame.contentWindow || event.origin !== 'null') return
+      try { finish(null, parseMinutes(event.data)) }
+      catch (error) { finish(error) }
+    }
+    window.addEventListener('message', receive)
+    frame.srcdoc = `<meta name="referrer" content="no-referrer">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'">
+      <script nonce="${nonce}" src="${minuteURL}" charset="gbk"></script>
+      <script nonce="${nonce}">parent.postMessage(window.data?.minLine_1d, ${target})</script>`
+    document.body.append(frame)
+  })
+}
+
+function plotMinutes(canvas, points, cursor) {
+  const ctx = canvas.getContext('2d')
+  const width = canvas.clientWidth, height = canvas.clientHeight
+  const scale = window.devicePixelRatio || 1
+  canvas.width = width * scale
+  canvas.height = height * scale
+  ctx.scale(scale, scale)
+  ctx.font = '12px Arial'
+  const right = width - 70, bottom = height - 35, left = 5
+  const priceColor = '#126658', avgColor = '#bf8118'
+  const first = points[0][0], end = points.at(-1)[0]
+  const values = points.flatMap(r => r[2] == null ? [r[1]] : [r[1],r[2]])
+  const low = Math.min(...values), high = Math.max(...values)
+  const pad = Math.max(0.1, (high-low)*0.08)
+  const x = time => left + (time-first)/Math.max(60000,end-first)*(right-left)
+  const y = price => 12 + (high+pad-price)/(high-low+pad*2)*(bottom-12)
+  function stroke(x1,y1,x2,y2,color) {
+    ctx.strokeStyle=color
+    ctx.lineWidth=1
+    ctx.beginPath()
+    ctx.moveTo(x1,y1)
+    ctx.lineTo(x2,y2)
+    ctx.stroke()
+  }
+  for(let i=0;i<=5;i++){
+    const value=low-pad+i*(high-low+pad*2)/5
+    stroke(left,y(value),right,y(value),'#e2ebe5')
+    ctx.fillStyle='#60756c'
+    ctx.fillText(f(value),right+9,y(value)+4)
+  }
+  const target=(end-first)/60000/Math.max(1,Math.floor((right-left)/70))
+  const step=60000*([1,2,5,10,15,30,60,120,180,240,360,480,720].find(v=>v>=target)||1440)
+  const ticks=[first]
+  for(let t=Math.ceil((first+28800000)/step)*step-28800000;t<end;t+=step){
+    if(x(t)-left>=50 && right-x(t)>=50)ticks.push(t)
+  }
+  if(end>first)ticks.push(end)
+  for(const t of ticks){
+    const xx=x(t)
+    stroke(xx,12,xx,bottom,'#f0f3ee')
+    ctx.fillStyle='#60756c'
+    ctx.textAlign=t===first?'left':t===end?'right':'center'
+    ctx.fillText(beijing(t).slice(11),xx,bottom+21)
+  }
+  ctx.textAlign='left'
+  const fade=ctx.createLinearGradient(0,12,0,bottom)
+  fade.addColorStop(0,'rgba(23,138,110,.19)')
+  fade.addColorStop(1,'rgba(23,138,110,.01)')
+  ctx.lineJoin='round'
+  // Draw disjoint segments across missing minutes instead of interpolating outages.
+  function series(field,color,weight,area){
+    let start=null,last=null
+    function finish(){
+      if(last==null)return
+      ctx.strokeStyle=color
+      ctx.lineWidth=weight
+      ctx.stroke()
+      if(area){
+        ctx.lineTo(x(last),bottom)
+        ctx.lineTo(x(start),bottom)
+        ctx.closePath()
+        ctx.fillStyle=fade
+        ctx.fill()
+      }
+      start=last=null
+    }
+    for(const row of points){
+      const t=row[0],value=row[field]
+      if(value==null || (last!=null && t-last>60000))finish()
+      if(value==null)continue
+      if(start==null){ctx.beginPath();ctx.moveTo(x(t),y(value));start=t}
+      else ctx.lineTo(x(t),y(value))
+      last=t
+    }
+    finish()
+  }
+  series(1,priceColor,1.6,true)
+  series(2,avgColor,1.7,false)
+  const desired=cursor==null?end:first+(end-first)*(cursor-left)/Math.max(1,right-left)
+  const selected=points.reduce((a,b)=>Math.abs(b[0]-desired)<Math.abs(a[0]-desired)?b:a)
+  const xx=x(selected[0]),yy=y(selected[1])
+  ctx.setLineDash([4,4])
+  if(cursor!=null)stroke(xx,12,xx,bottom,'#77988b')
+  stroke(left,yy,right,yy,'#77988b')
+  ctx.setLineDash([])
+  ctx.fillStyle=priceColor
+  ctx.fillRect(right+3,yy-10,67,20)
+  ctx.fillStyle='white'
+  ctx.fillText(f(selected[1]),right+9,yy+4)
+  for(const row of [points.at(-1),selected]){
+    ctx.beginPath()
+    ctx.arc(x(row[0]),y(row[1]),4,0,2*Math.PI)
+    ctx.fillStyle=priceColor
+    ctx.fill()
+    ctx.strokeStyle='white'
+    ctx.lineWidth=1.5
+    ctx.stroke()
+  }
+  if(cursor!=null){
+    const offset=Math.max(0,Math.min(xx-24,right-48))
+    ctx.fillStyle=priceColor
+    ctx.fillRect(offset,bottom+6,48,21)
+    ctx.fillStyle='#fff'
+    ctx.fillText(beijing(selected[0]).slice(11),offset+8,bottom+21)
+  }
+  return selected
+}

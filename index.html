@@ -19,20 +19,29 @@
 .cny{background:#faf6e9;border-radius:10px;padding:9px 14px;margin-top:12px;gap:4px 16px}
 .cny b{color:#865c11;font-size:24px;margin:0 5px}
 .cny small{font-size:12px}
+#timeInfo{font-size:12px}
+#types button{min-width:54px}
+#readout{font-size:13px;display:flex;flex-wrap:wrap;gap:2px 13px}
+#ranges[hidden],#timeInfo[hidden]{display:none}
+#chartHint{font-size:12px}
+#dailyLink{font-size:13px;color:#206653;text-decoration:underline}
+#dailyLink:hover{color:white}
+#price b:last-child{display:inline-block}
+@media(max-width:520px){#readout{font-size:12px;gap:0 9px}#types button{min-width:45px;padding:5px 8px}}
 </style>
 <header><nav><strong><svg width="35" height="29" style="vertical-align:middle" viewBox="0 0 36 30"><path fill="#edcc80" d="M0 26 12 5l4 7-8 14zm12 0L25 2l11 24h-8l-4-10-5 10z"/></svg> 金价走势与预测 <span style="font:12px Georgia;letter-spacing:2px;color:#e5c98b">GOLD PRICE FORECAST</span></strong><a href="#trend">行情分析</a><a href="#learn">K 线课堂</a><a href="#news">消息源</a><button id="refresh">↻ 刷新</button></nav></header>
-<main><div class="row intro" id="trend"><h1>纽约黄金 CFD <small class="pill">GC · 日线</small></h1><small id="status"></small></div>
+<main><div class="row intro" id="trend"><h1>纽约黄金 CFD <small id="period" class="pill">GC · 日线</small></h1><small id="status"></small></div>
 <div class="grid"><section>
-<div class="row"><div><small>最新日线报价 · 美元 / 金衡盎司</small><div id="price"></div></div><div id="stats"></div></div>
-<div class="row cny" title="纽约黄金日线报价 × 美元兑人民币汇率 ÷ 31.1034768">
+<div class="row"><div><small id="quoteLabel">最新日线报价 · 美元 / 金衡盎司</small><div id="price"></div></div><div id="stats"></div></div>
+<div class="row cny" title="纽约黄金报价 × 美元兑人民币汇率 ÷ 31.1034768">
  <div>人民币折算 <b id="cny">—</b> 元/克</div>
  <small><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">欧洲央行 ↗</a> · <span id="fxInfo"></span></small>
 </div>
-<div class="row toolbar"><div class="tools" id="ranges"></div><div class="tools" id="types"></div></div>
+<div class="row toolbar"><div class="tools" id="types"></div><small id="timeInfo">1 分钟 · 北京时间</small><div class="tools" id="ranges"></div></div>
 <div class="muted" id="readout"></div><canvas id="chart" aria-label="黄金日线价格图"></canvas>
-<div class="row"><div id="averages"></div><small>红涨绿跌 · 点选图表查看单日解读 ↓</small></div></section>
-<section class="dark"><div class="row"><h2>走势研判</h2><span class="gold">✦ 技术面</span></div><div id="analysis"></div></section></div>
-<div class="grid lower"><section id="learn"><div class="row"><h2>K 线课堂</h2><small>跟着所选日线读图</small></div><div class="example" id="lesson"></div>
+<div class="row"><div id="averages"></div><small id="chartHint"></small></div></section>
+<section class="dark"><div class="row"><h2>走势研判</h2><span class="gold">✦ 日线技术面</span></div><div id="analysis"></div></section></div>
+<div class="grid lower"><section id="learn"><div class="row"><h2>K 线课堂</h2><button id="dailyLink">切换到日 K 练习 ↗</button></div><div class="example" id="lesson"></div>
 <details open><summary>01　先看实体，谁占上风？</summary>粗柱两端是开盘和收盘。红柱从下往上读，绿柱从上往下读。实体越长，开收差越大。当天涨跌幅则与前一天收盘比较，所以红柱也可能当日下跌。</details>
 <details><summary>02　再看影线，价格在哪里折返？</summary>细线顶端和底端是最高、最低价。长上影说明高位未能守住，长下影说明低位有所回升。开收接近时形似十字，单根 K 线无法确认反转，也看不出最高和最低哪个先出现。</details>
 <details><summary>03　最后看趋势，怎样确认突破？</summary>先切到半年看高点和低点是否同步抬升，再切回近一个月看细节。MA20 是最近 20 根有效日线收盘均价。影线刺穿压力但收回区间，仍不能算收盘突破。观察下一日能否站稳，并留意换月造成的跳空。</details></section>
@@ -43,8 +52,11 @@
 <p>快讯按标题关键词筛选，可能漏报。机构预测仅代表其观点，点击标题核对原文。消息未计入技术面判断。</p>
 <a href="https://fred.stlouisfed.org/series/DFII10">美国实际收益率 ↗</a>　<a href="https://fred.stlouisfed.org/series/DTWEXBGS">美元指数 ↗</a>　<a href="https://www.gold.org/goldhub/research">世界黄金协会 ↗</a></section></div>
 <footer class="muted"><div id="mode"></div><a href="https://finance.sina.com.cn/futures/quotes/GC.shtml">新浪财经 GC ↗</a> · <a href="https://www.cmegroup.com/markets/metals/precious/gold.html">CME 合约资料 ↗</a>　行情可能延迟，最新日线可能未收盘。剔除无效报价，换月可能产生价差。新浪 GC 为纽约黄金 CFD 报价，可能与交易所期货、国内饰金价格不同。仅供学习，不构成投资建议。</footer></main>
-<script src="snapshot.js"></script><script>
+<script src="snapshot.js"></script><script src="intraday.js"></script><script>
 const $=id=>document.getElementById(id),f=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),cv=$('chart'),g=cv.getContext('2d')
+const pages=window.isPages===true
+const online=location.protocol!=='file:'
+let minuteMode=online,minutes=[],minuteSource='',minuteError=false,minuteBusy=false,cursor=null
 let a=window.seed[0],n=60,line=0,k=a.length-1,ps='本地快照'
 const ma=(i,m)=>a.slice(i-m+1,i+1).reduce((s,r)=>s+r[4],0)/m
 function group(id,labels,index,fn,redraw=render){
@@ -54,7 +66,13 @@ function group(id,labels,index,fn,redraw=render){
 const GRAMS_PER_TROY_OUNCE=31.1034768
 let rates={'2026-12-24':7.1433/1.0695},fxStatus='快照'
 function renderCny(){
- const [date,,,,close]=a.at(-1)
+ if(minuteMode&&!minutes.length){
+   $('cny').textContent='—'
+   $('fxInfo').textContent='等待分时报价'
+   return
+ }
+ const date=minuteMode?beijing(minutes.at(-1)[0]).slice(0,10):a.at(-1)[0]
+ const close=minuteMode?minutes.at(-1)[1]:a.at(-1)[4]
  const day=Object.keys(rates).filter(d=>d<=date).sort().at(-1)
  if(!day||Date.parse(date)-Date.parse(day)>7*86400000){
    $('cny').textContent='—'
@@ -71,18 +89,94 @@ async function updateRates(){
  }catch{fxStatus='（刷新失败，使用缓存）'}
  renderCny()
 }
-function render(){
+function acceptMinutes(rows, source) {
+ if(!Array.isArray(rows)||!rows.length||rows.length>1600)return false
+ if(!rows.every(([t,p,avg],i)=>Number.isFinite(t)&&Number.isFinite(p)&&p>0&&
+    (avg===null||Number.isFinite(avg)&&avg>0)&&(!i||t>rows[i-1][0])))return false
+ const last=rows.at(-1)[0],prev=minutes.at(-1)?.[0]
+ if(last<prev || (last===prev&&minuteSource==='新浪分时'&&source!=='新浪分时'))return false
+ minutes=rows
+ minuteSource=source
+ return true
+}
+async function updateMinutes(){
+ if(minuteBusy||!online)return
+ minuteBusy=true
+ try{
+   const rows=pages?await publicMinutes():await getJSON('intraday')
+   if(!acceptMinutes(rows,'新浪分时'))throw Error('Older minute series')
+   minuteError=false
+ }catch{minuteError=true}
+ finally{minuteBusy=false}
+ if(minuteMode){renderQuote();draw()}
+}
+function showChart(index){
+ minuteMode=index===0
+ cursor=null
+ if(!minuteMode)line=index-1
+ if(minuteMode)updateMinutes()
+}
+function renderQuote(){
  renderCny()
+ $('period').textContent=minuteMode?'GC · 分时':'GC · 日线'
+ $('quoteLabel').textContent=minuteMode?'最新分时价 · 美元 / 金衡盎司':'最新日线报价 · 美元 / 金衡盎司'
+ if(minuteMode&&!minutes.length){
+   const waiting=online&&(!minuteError||minuteBusy)
+   $('status').textContent=waiting?'正在获取分时数据…':'分时数据暂不可用，可切换至日 K'
+   $('price').textContent='—'
+   $('stats').textContent=''
+   return
+ }
+ let [date,,high,low,price]=a.at(-1),base=a.at(-2)[4]
+ if(minuteMode){
+   const [time,value]=minutes.at(-1)
+   price=value
+   base=minutes[0][1]
+   const values=minutes.map(r=>r[1])
+   high=Math.max(...values)
+   low=Math.min(...values)
+   const age=Math.floor((Date.now()-time)/60000)
+   const lag=age>=1440?Math.floor(age/1440)+' 天':age>=60?Math.floor(age/60)+' 小时':age+' 分钟'
+   $('status').textContent=minuteSource+(minuteError?'（缓存）':'')+' · 数据截至 '+beijing(time)+'（北京）'+(age>5?' · '+lag+'前':'')
+ }else $('status').textContent='新浪财经 · '+ps+'　行情日期 '+date
+ const diff=price-base,sign=diff>=0?'+':''
+ $('price').innerHTML='<b class="price">'+f(price)+'</b>　<b class="'+(diff>=0?'up':'down')+'">'+(minuteMode?'较 '+beijing(minutes[0][0]).slice(11)+' ':'')+sign+f(diff)+' ('+sign+f(diff/base*100)+'%)</b>'
+ $('stats').innerHTML='<small>'+(minuteMode?'分时最高　　 分时最低':'日内最高　　 日内最低')+'</small><br><b>'+f(high)+'　　 '+f(low)+'</b>'
+}
+function render(){
+ renderQuote()
  group('ranges',['20 日','60 日','半年','一年'],[20,60,125,250].indexOf(n),i=>{n=[20,60,125,250][i];k=a.length-1})
- group('types',['K 线','折线'],line,i=>line=i)
+ group('types',['分时','日 K','折线'],minuteMode?0:line+1,showChart)
+ $('timeInfo').hidden=!minuteMode
+ $('ranges').hidden=minuteMode
+ $('dailyLink').textContent=minuteMode?'切换到日 K 练习 ↗':'返回图表选取日 K ↑'
+ cv.setAttribute('aria-label',minuteMode?'纽约黄金分时价与均价，按北京时间显示':'黄金日线价格图')
  const [d,o,h,l,c]=a.at(-1),p=a.at(-2)[4],diff=c-p,sign=diff>=0?'+':'',m=ma(a.length-1,20),b=ma(a.length-1,60),r=a.slice(-21,-1),hi=Math.max(...r.map(x=>x[2])),lo=Math.min(...r.map(x=>x[3]))
- $('status').textContent='新浪财经 · '+ps+'　行情日期 '+d
- $('price').innerHTML='<b class="price">'+f(c)+'</b>　<b class="'+(diff>=0?'up':'down')+'">'+sign+f(diff)+' ('+sign+f(diff/p*100)+'%)</b>'
- $('stats').innerHTML='<small>日内最高　　 日内最低</small><br><b>'+f(h)+'　　 '+f(l)+'</b>'
- $('analysis').innerHTML='<h1>'+(c>m&&m>b?'多头排列':c<m&&m<b?'空头排列':'均线信号分化')+'</h1><p>最新价在 20 日均线'+(c>m?'上方':'下方')+'，20 日均线'+(m>b?'高于':'低于')+' 60 日均线。近 5 个交易日'+(c>=a.at(-6)[4]?'上涨':'下跌')+f(Math.abs(c/a.at(-6)[4]-1)*100)+'%。</p><div class="line gold">↗　上破压力　'+f(hi)+'</div><p>收盘站上前 20 日高点，回踩守住该位，反弹延续的信号增强。</p><b class="gold">↔　区间观察　MA20 '+f(m)+'</b><p>'+(c>hi?'已越过区间上沿，等待确认。':c<lo?'已跌出区间下沿，等待确认。':'仍在前 20 日区间内。关注价格能否持续站在短期均线上方。')+'</p><b class="gold">↘　下破支撑　'+f(lo)+'</b><p>收盘跌破前 20 日低点，反抽未能收复，下行风险增加。</p><div class="line"><small>区间计算不含最新一根。均线有滞后性，以上情景没有经过概率回测。</small></div>'
+ $('analysis').innerHTML='<h1>'+(c>m&&m>b?'多头排列':c<m&&m<b?'空头排列':'均线信号分化')+'</h1><p>日线报价在 20 日均线'+(c>m?'上方':'下方')+'，20 日均线'+(m>b?'高于':'低于')+' 60 日均线。近 5 个交易日'+(c>=a.at(-6)[4]?'上涨':'下跌')+f(Math.abs(c/a.at(-6)[4]-1)*100)+'%。</p><div class="line gold">↗　上破压力　'+f(hi)+'</div><p>收盘站上前 20 日高点，回踩守住该位，反弹延续的信号增强。</p><b class="gold">↔　区间观察　MA20 '+f(m)+'</b><p>'+(c>hi?'已越过区间上沿，等待确认。':c<lo?'已跌出区间下沿，等待确认。':'仍在前 20 日区间内。关注价格能否持续站在短期均线上方。')+'</p><b class="gold">↘　下破支撑　'+f(lo)+'</b><p>收盘跌破前 20 日低点，反抽未能收复，下行风险增加。</p><div class="line"><small>区间计算不含最新一根。均线有滞后性，以上情景没有经过概率回测。</small></div>'
  draw()
 }
 function draw(){
+ if(minuteMode){
+   $('chartHint').textContent='移动或点按查价 · 点右轴回到最新'
+   $('averages').innerHTML='<b style="color:#126658">━ 分时价</b>　<b style="color:#ac7318">━ 均价</b>'
+   if(!minutes.length){
+     cv.width=cv.clientWidth;cv.height=cv.clientHeight
+     g.fillStyle='#6b7973';g.textAlign='center';g.font='14px Arial'
+     g.fillText($('status').textContent,cv.width/2,cv.height/2)
+     $('readout').textContent=''
+   }else{
+     const [t,p,mean]=plotMinutes(cv,minutes,cursor)
+     const day=beijing(t).slice(0,10)
+     const fxDay=Object.keys(rates).filter(d=>d<=day).sort().at(-1)
+     const converted=fxDay&&Date.parse(day)-Date.parse(fxDay)<=7*86400000?'约 ¥'+f(p*rates[fxDay]/GRAMS_PER_TROY_OUNCE)+'/克':''
+     $('readout').replaceChildren(...[beijing(t).slice(5),'分时价 '+f(p),'均价 '+(mean==null?'—':f(mean)),converted].map(text=>{
+       const label=document.createElement('span');label.textContent=text;return label
+     }))
+   }
+   drawLesson()
+   return
+ }
+ $('chartHint').textContent='红涨绿跌 · 点选图表查看单日解读 ↓'
  let w=cv.clientWidth,H=cv.clientHeight,D=devicePixelRatio
  cv.width=w*D;cv.height=H*D;g.scale(D,D);g.font='11px Arial'
  const start=a.length-n,W=w-65,dx=W/n,x=i=>(i-start+.5)*dx,vals=a.slice(start).flatMap((r,j)=>[r[2],r[3],ma(j+start,20),ma(j+start,60)]),max=Math.max(...vals),min=Math.min(...vals),y=v=>18+(max-v)/(max-min)*(H-53)
@@ -102,13 +196,20 @@ function draw(){
  g.fillStyle='#184d40';g.fillRect(W,y(c)-10,65,20);g.fillStyle='white';g.fillText(f(c),W+6,y(c)+4)
  $('readout').textContent=d+'　开 '+f(o)+'　高 '+f(h)+'　低 '+f(l)+'　收 '+f(c)
  $('averages').innerHTML='<b style="color:#ac7318">━ MA20 '+f(ma(k,20))+'</b>　<b style="color:#6278c1">━ MA60 '+f(ma(k,60))+'</b>'
+ drawLesson()
+}
+function drawLesson(){
+ const [d,o,h,l,c]=a[k]
  let top=Math.max(o,c),bottom=Math.min(o,c),Y=v=>12+110*(h-v)/(h-l||1)
  $('lesson').innerHTML='<svg viewBox="0 0 135 136" style="color:'+(c>=o?'#d65348':'#158874')+'"><path stroke="currentColor" stroke-width="2" d="M20 12V122"/><rect x="6" y="'+Y(top)+'" width="28" height="'+Math.max(1,Y(bottom)-Y(top))+'" fill="currentColor"/><g fill="#31493f" font-size="12">'+[h,top,bottom,l].map((v,i)=>'<path stroke="#a5b0a8" d="M35 '+Y(v)+' L49 '+(12+i*36)+'"/><text x="53" y="'+(16+i*36)+'">'+(c>=o?'高收开低':'高开收低')[i]+' '+f(v)+'</text>').join('')+'</g></svg><div><b>'+d+' · '+(c===o?'十字线':c>o?'阳线':'阴线')+'</b><br>实体 '+f(top-bottom)+'，上影 '+f(h-top)+'，下影 '+f(bottom-l)+'。<br>'+(h-top>bottom-l?'上影较长，盘中冲高后有所回落。':'下影不短于上影，留意低位回升能否延续。')+'</div>'
 }
-cv.onpointerdown=e=>{k=a.length-n+Math.min(n-1,Math.max(0,Math.floor(e.offsetX*n/(cv.clientWidth-65))));draw()}
+$('dailyLink').onclick=()=>{showChart(1);render();$('trend').scrollIntoView({behavior:'smooth'})}
+cv.onpointermove=e=>{
+ if(minuteMode&&(e.pointerType==='mouse'||e.buttons)){cursor=e.offsetX>=cv.clientWidth-70?null:e.offsetX;draw()}
+}
+cv.onpointerleave=e=>{if(minuteMode&&e.pointerType!=='touch'){cursor=null;draw()}}
+cv.onpointerdown=e=>{if(minuteMode){cursor=e.offsetX>=cv.clientWidth-70?null:e.offsetX;draw();return}k=a.length-n+Math.min(n-1,Math.max(0,Math.floor(e.offsetX*n/(cv.clientWidth-65))));draw()}
 window.onresize=draw
-const pages=window.isPages===true
-const online=location.protocol!=='file:'
 function fedRows(items){
  return items.map(([t,url,date])=>({
   title:/FOMC statement/i.test(t)?'利率决议声明':/economic projections/i.test(t)?'经济预测':/discount rate/i.test(t)?'贴现率会议纪要':/Minutes/i.test(t)?'公开市场委员会会议纪要':t,
@@ -189,6 +290,7 @@ async function updatePages(){
    const collected=data.prices.checked
    ps=(data.prices.stale?'缓存':'定时快照')+(collected?' · '+beijing(collected).slice(5)+' 采集（北京）':'')
    if(collected&&Date.now()-collected>30*60000)ps+=' · 已超过 30 分钟'
+   if(data.intraday?.data?.length)acceptMinutes(data.intraday.data,data.intraday.stale?'上次快照':'定时快照')
    rates=data.fx.data
    fxStatus=data.fx.stale?'（缓存）':''
    for(const [id,feed] of Object.entries(feeds)){
@@ -211,9 +313,9 @@ async function updatePages(){
 }
 async function update(){
  if(!online){alert('本地文件使用快照。请双击 启动.cmd 联网更新。');return}
- if(pages)return updatePages()
+ if(pages)return Promise.all([updatePages(),updateMinutes()])
  $('refresh').disabled=true;$('refresh').textContent='更新中'
- const pending=Promise.all([checkNews(true),updateRates()])
+ const pending=Promise.all([checkNews(true),updateRates(),updateMinutes()])
  try{
    const v=await getJSON('prices')
    if(v.at(-1)[0]<a.at(-1)[0])throw Error('Older prices')
@@ -226,10 +328,12 @@ async function update(){
 $('refresh').onclick=update
 render();renderNews()
 if(online){
- if(pages)$('mode').textContent='GitHub Pages 定时快照 · 计划每 5 分钟采集，调度和发布可能延迟。刷新只读取已发布的数据。'
+ if(pages)$('mode').textContent='分时图每 30 秒检查一次新浪报价，失败时保留最近数据。日线、汇率和新闻使用定时快照，发布可能延迟。'
  update()
  const poll=()=>{if(!document.hidden)pages?updatePages():checkNews()}
  setInterval(poll,pages?60000:10000)
+ setInterval(()=>{if(!document.hidden&&minuteMode)updateMinutes()},30000)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&minuteMode)updateMinutes()})
  document.addEventListener('visibilitychange',poll)
 }
 </script></html>

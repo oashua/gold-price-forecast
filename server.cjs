@@ -1,6 +1,20 @@
 const fs=require('node:fs'),http=require('node:http'),run=require('node:util').promisify(require('node:child_process').execFile)
 process.chdir(__dirname)
 const {getMarket,curl}=require('./market.cjs')
+const {minuteURL,parseMinuteResponse}=require('./intraday.js')
+let minuteCache,minutePending
+async function loadMinutes(){
+ if(minuteCache && Date.now()-minuteCache.time<15000)return minuteCache.data
+ if(!minutePending){
+  minutePending=run(curl,['-fsSL','--max-time','10',minuteURL]).then(({stdout})=>{
+    const data=parseMinuteResponse(stdout)
+    if(minuteCache && minuteCache.data.at(-1)[0]>data.at(-1)[0])return minuteCache.data
+    minuteCache={data,time:Date.now()}
+    return data
+  }).finally(()=>{minutePending=null})
+ }
+ return minutePending
+}
 let fxCache
 async function exchangeRates(){
  if(fxCache && Date.now()-fxCache.time<600000)return fxCache.rates
@@ -26,7 +40,7 @@ async function loadSeries(i){
  if(a.length<(i?1:310))throw Error('Incomplete response')
  return a
 }
-module.exports={loadSeries,exchangeRates}
+module.exports={loadSeries,exchangeRates,loadMinutes}
 if(require.main===module && process.argv.includes('--seed')){
  const data=['gc.tmp','fed.tmp'].map((p,i)=>parse(fs.readFileSync(p,'utf8'),i))
  console.log(data[0].length,data[0].slice(-2),data[1].length)
@@ -35,9 +49,9 @@ if(require.main===module && process.argv.includes('--seed')){
  http.createServer(async(req,res)=>{
  const i=['/prices','/news'].indexOf(req.url)
  res.setHeader('Cache-Control','no-store')
- if(req.url==='/fx'){
+ if(req.url==='/fx'||req.url==='/intraday'){
    res.setHeader('Content-Type','application/json; charset=utf-8')
-   try { res.end(JSON.stringify(await exchangeRates())) }
+   try { res.end(JSON.stringify(await (req.url==='/intraday'?loadMinutes():exchangeRates()))) }
    catch { res.writeHead(502).end() }
    return
  }
@@ -50,9 +64,9 @@ if(require.main===module && process.argv.includes('--seed')){
  if(i>=0)try{
  res.end(JSON.stringify(await loadSeries(i)))
  }catch{res.writeHead(502).end()}
- else if(['/','/index.html','/snapshot.js'].includes(req.url)){
+ else if(['/','/index.html','/snapshot.js','/intraday.js'].includes(req.url)){
  res.setHeader('Content-Type',req.url.endsWith('js')?'application/javascript':'text/html; charset=utf-8')
- res.end(fs.readFileSync(req.url.endsWith('js')?'snapshot.js':'index.html'))
+ res.end(fs.readFileSync(req.url.endsWith('js')?req.url.slice(1):'index.html'))
  }else res.writeHead(404).end()
  }).listen(8765,'127.0.0.1',()=>console.log('http://127.0.0.1:8765'))
 }
