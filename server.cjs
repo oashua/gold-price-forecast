@@ -15,17 +15,30 @@ async function loadMinutes(){
  }
  return minutePending
 }
+// 250 trading days plus the MA60 lookback need more than one year of rates.
+const fxURL='https://data-api.ecb.europa.eu/service/data/EXR/D.USD+CNY.EUR.SP00.A?lastNObservations=450&format=csvdata'
+function parseRates(csv){
+ const pairs=new Map()
+ // Match the fixed SDMX columns before the descriptive text containing commas.
+ for(const line of csv.split(/\r?\n/)){
+   const fields=line.match(/^EXR\.D\.(USD|CNY)\.EUR\.SP00\.A,D,\1,EUR,SP00,A,(\d{4}-\d\d-\d\d),([\d.]+),/)
+   if(!fields)continue
+   const [,currency,day,value]=fields
+   if(!pairs.has(day))pairs.set(day,{})
+   pairs.get(day)[currency]=Number(value)
+ }
+ const rates={}
+ for(const [day,{USD,CNY}] of pairs){
+   if(USD>0&&CNY>0&&Number.isFinite(CNY/USD))rates[day]=CNY/USD
+ }
+ return rates
+}
 let fxCache
 async function exchangeRates(){
  if(fxCache && Date.now()-fxCache.time<600000)return fxCache.rates
- const {stdout}=await run(curl,['-fsSL','--max-time','10','https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml'])
- const rates={}
- for(const [,date,xml] of stdout.matchAll(/<Cube\s+time=['"](\d{4}-\d\d-\d\d)['"]>([\s\S]*?)<\/Cube>/g)){
-   const usd=Number(xml.match(/currency=['"]USD['"]\s+rate=['"]([\d.]+)['"]/)?.[1])
-   const cny=Number(xml.match(/currency=['"]CNY['"]\s+rate=['"]([\d.]+)['"]/)?.[1])
-   if(usd>0 && cny>0 && Number.isFinite(cny/usd))rates[date]=cny/usd
- }
- if(!Object.keys(rates).length)throw Error('Missing ECB rates')
+ const {stdout}=await run(curl,['-fsSL','--max-time','12',fxURL])
+ const rates=parseRates(stdout)
+ if(Object.keys(rates).length<360)throw Error('Incomplete ECB rates')
  fxCache={time:Date.now(),rates}
  return rates
 }
@@ -40,11 +53,11 @@ async function loadSeries(i){
  if(a.length<(i?1:310))throw Error('Incomplete response')
  return a
 }
-module.exports={loadSeries,exchangeRates,loadMinutes}
+module.exports={loadSeries,exchangeRates,loadMinutes,parseRates}
 if(require.main===module && process.argv.includes('--seed')){
  const data=['gc.tmp','fed.tmp'].map((p,i)=>parse(fs.readFileSync(p,'utf8'),i))
  console.log(data[0].length,data[0].slice(-2),data[1].length)
- fs.writeFileSync('snapshot.js','window.seed='+JSON.stringify(data))
+ exchangeRates().then(rates=>fs.writeFileSync('snapshot.js','window.seed='+JSON.stringify([...data,rates])))
 }else if(require.main===module){
  http.createServer(async(req,res)=>{
  const i=['/prices','/news'].indexOf(req.url)

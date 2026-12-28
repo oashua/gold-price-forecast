@@ -39,10 +39,11 @@ function mergeHeadlines(items, previous = []) {
 async function build() {
   const previous = await lastBuild()
   const bootstrap = JSON.parse(fs.readFileSync('snapshot.js', 'utf8').split('window.seed=')[1])
-  const fallback = {intraday: [], prices: bootstrap[0], news: bootstrap[1], fx: {'2026-12-24': 7.1433 / 1.0695}, flash: [], gold: []}
+  const fallback = {intraday: [], prices: bootstrap[0], news: bootstrap[1], fx: bootstrap[2], flash: [], gold: []}
   const bundle = {version: 1}
   await Promise.all(Object.entries(sources).map(async ([key, collect]) => {
     const old = previous[key] || {data: fallback[key], checked: null}
+    if (key === 'fx') old.data = {...bootstrap[2], ...old.data}
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         let data = await collect()
@@ -68,8 +69,8 @@ async function build() {
   fs.copyFileSync('index.html', 'public/index.html')
   fs.copyFileSync('intraday.js', 'public/intraday.js')
   fs.writeFileSync('public/market.json', JSON.stringify(bundle))
-  // Only the initial chart and announcement fallback are needed before the first JSON request.
-  const seed = JSON.stringify([bundle.prices.data, bundle.news.data]).replaceAll('<', '\\u003c')
+  // Seed the selected display currency even before the first JSON request.
+  const seed = JSON.stringify([bundle.prices.data, bundle.news.data, bundle.fx.data]).replaceAll('<', '\\u003c')
   fs.writeFileSync('public/snapshot.js', 'window.isPages=true;window.seed=' + seed)
 }
 build().catch(error => { console.error(error.message); process.exitCode = 1 })
