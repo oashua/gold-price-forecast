@@ -1,7 +1,7 @@
 const fs=require('node:fs'),http=require('node:http'),run=require('node:util').promisify(require('node:child_process').execFile)
 process.chdir(__dirname)
 const {getMarket,curl}=require('./market.cjs')
-const {minuteURL,parseMinuteResponse}=require('./intraday.js')
+const {minuteURL,parseMinuteResponse,dailyURL,parseDailyRows}=require('./intraday.js')
 let minuteCache,minutePending
 async function loadMinutes(){
  if(minuteCache && Date.now()-minuteCache.time<15000)return minuteCache.data
@@ -42,10 +42,10 @@ async function exchangeRates(){
  fxCache={time:Date.now(),rates}
  return rates
 }
-const urls=['https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20data=/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=GC','https://www.federalreserve.gov/feeds/press_monetary.xml']
+const urls=[dailyURL,'https://www.federalreserve.gov/feeds/press_monetary.xml']
 function parse(s,i){
  if(i)return [...s.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0,4).map(([,t])=>['title','link','pubDate'].map(k=>t.split('<'+k+'>')[1].split('</')[0].replace('<![CDATA[','').replace(']]>','').trim())).filter(a=>a[1].startsWith('https://www.federalreserve.gov/'))
- return JSON.parse(s.slice(s.indexOf('['),s.lastIndexOf(']')+1)).slice(-350).map(r=>[r.date,+r.open,+r.high,+r.low,+r.close]).filter(([d,o,h,l,c])=>/^\d{4}-\d\d-\d\d$/.test(d)&&l>0&&l<=Math.min(o,c)&&h>=Math.max(o,c)&&isFinite(h))
+ return parseDailyRows(JSON.parse(s.slice(s.indexOf('['),s.lastIndexOf(']')+1)))
 }
 async function loadSeries(i){
  const {stdout}=await run(curl,['-fsSL','--max-time','12',urls[i]])
@@ -60,6 +60,7 @@ if(require.main===module && process.argv.includes('--seed')){
  exchangeRates().then(rates=>fs.writeFileSync('snapshot.js','window.seed='+JSON.stringify([...data,rates])))
 }else if(require.main===module){
  http.createServer(async(req,res)=>{
+ if(req.url.startsWith('/intraday.js?'))req.url='/intraday.js'
  const i=['/prices','/news'].indexOf(req.url)
  res.setHeader('Cache-Control','no-store')
  if(req.url==='/fx'||req.url==='/intraday'){

@@ -2,6 +2,62 @@
 
 const minuteURL = 'https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20data=/GlobalFuturesService.getGlobalFuturesMinLine?symbol=GC&type=1'
 
+const dailyURL = 'https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20data=/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=GC'
+
+function parseDailyRows(raw) {
+  if (!Array.isArray(raw)) throw Error('Missing daily series')
+  const rows = []
+  for (const item of raw.slice(-350)) {
+    if (!item) continue
+    const {date,open,high,low,close} = item
+    const [o,h,l,c] = [open,high,low,close].map(Number)
+    if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) || ![o,h,l,c].every(Number.isFinite) ||
+        l<=0 || l>Math.min(o,c) || h<Math.max(o,c)) continue
+    if (rows.length && date<=rows.at(-1)[0]) throw Error('Unordered daily series')
+    rows.push([date,o,h,l,c])
+  }
+  if (rows.length<310) throw Error('Incomplete daily series')
+  return rows
+}
+
+// Globex GC: 18:00 to 17:00 New York time. Use the trade date, not
+// Beijing midnight, for both the provisional candle and its FX conversion.
+const nyTime = new Intl.DateTimeFormat('en-US',{
+  timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',hourCycle:'h23'
+})
+function tradeDate(ms) {
+  const parts = Object.fromEntries(nyTime.formatToParts(ms).map(p=>[p.type,p.value]))
+  const hour = Number(parts.hour)
+  if (hour===17) return null
+  const day = new Date(Date.UTC(+parts.year, +parts.month-1, +parts.day+(hour>=18?1:0)))
+  if (day.getUTCDay()===0 || day.getUTCDay()===6) return null
+  return day.toISOString().slice(0,10)
+}
+
+// Always derive from the original USD daily series. Never write a live
+// close back into history, even when a tab stays open across the break.
+function dailyView(history, points, now=Date.now()) {
+  const original = {rows:history,live:false,estimated:false}
+  if (!points.length) return original
+  const [time,price] = points.at(-1)
+  const day = tradeDate(time)
+  if (!day || time>now+60000 || now-time>5*60000 ||
+      tradeDate(now)!==day || tradeDate(points[0][0])!==day) return original
+  const [date,open,high,low] = history.at(-1)
+  if (date>day) return original
+  const values = points.map(p=>p[1])
+  const max = Math.max(...values), min = Math.min(...values)
+  if (day>date) {
+    // The daily endpoint may not yet list the new session.
+    const candle = [day,values[0],max,min,price]
+    return {rows:[...history,candle],live:true,estimated:true}
+  }
+  const candle = [day,open,Math.max(high,max),Math.min(low,min),price]
+  return {rows:[...history.slice(0,-1),candle],live:true,estimated:false}
+}
+
 // The first row prefixes the usual six fields with four session fields.
 // Use full Beijing timestamps, including the calendar date after midnight.
 function parseMinutes(rows, now = Date.now()) {
@@ -26,11 +82,17 @@ function parseMinuteResponse(body) {
   return parseMinutes(raw.minLine_1d)
 }
 
-if (typeof module !== 'undefined') module.exports = {minuteURL, parseMinutes, parseMinuteResponse}
+if (typeof module !== 'undefined') module.exports = {minuteURL, dailyURL, parseMinutes, parseMinuteResponse, parseDailyRows, tradeDate, dailyView}
 
-// Sina offers this series as JSONP. On Pages run it only in a short-lived,
-// opaque-origin frame, never in the dashboard's own JS or storage context.
+// Both Sina feeds are JSONP. Keep scripts in an opaque-origin frame and
+// validate the returned data in the parent before using it.
 function publicMinutes() {
+  return publicSeries(minuteURL, 'data.minLine_1d', parseMinutes)
+}
+function publicDays() {
+  return publicSeries(dailyURL, 'data.slice(-350)', parseDailyRows)
+}
+function publicSeries(url, field, parse) {
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe')
     frame.hidden = true
@@ -39,7 +101,7 @@ function publicMinutes() {
     frame.referrerPolicy = 'no-referrer'
     const nonce = crypto.randomUUID().replaceAll('-', '')
     const target = JSON.stringify(location.origin)
-    const timer = setTimeout(() => finish(Error('Minute request timed out')), 10000)
+    const timer = setTimeout(() => finish(Error('Sina request timed out')), 10000)
     function finish(error, series) {
       clearTimeout(timer)
       window.removeEventListener('message', receive)
@@ -49,14 +111,14 @@ function publicMinutes() {
     }
     function receive(event) {
       if (event.source !== frame.contentWindow || event.origin !== 'null') return
-      try { finish(null, parseMinutes(event.data)) }
+      try { finish(null, parse(event.data)) }
       catch (error) { finish(error) }
     }
     window.addEventListener('message', receive)
     frame.srcdoc = `<meta name="referrer" content="no-referrer">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'">
-      <script nonce="${nonce}" src="${minuteURL}" charset="gbk"></script>
-      <script nonce="${nonce}">parent.postMessage(window.data?.minLine_1d, ${target})</script>`
+      <script nonce="${nonce}" src="${url}&amp;_=${Date.now()}" charset="gbk"></script>
+      <script nonce="${nonce}">parent.postMessage(window.${field}, ${target})</script>`
     document.body.append(frame)
   })
 }

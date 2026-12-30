@@ -336,12 +336,12 @@ footer{padding:22px 0 40px}
 <p>快讯按标题关键词筛选，可能漏报。机构预测仅代表其观点，点击标题核对原文。消息未计入技术面判断。</p>
 <a href="https://fred.stlouisfed.org/series/DFII10">美国实际收益率 ↗</a>　<a href="https://fred.stlouisfed.org/series/DTWEXBGS">美元指数 ↗</a>　<a href="https://www.gold.org/goldhub/research">世界黄金协会 ↗</a></section></div>
 <footer class="muted"><details id="sources" open><summary>数据来源与说明 · 行情可能延迟，仅供学习</summary><div id="mode"></div><a href="https://finance.sina.com.cn/futures/quotes/GC.shtml">新浪财经 GC ↗</a> · <a href="https://www.cmegroup.com/markets/metals/precious/gold.html">CME 合约资料 ↗</a>　人民币参考价按每金衡盎司 31.1034768 克折算，使用当日或此前 7 天内最近的欧洲央行汇率。行情可能延迟，最新日线可能未收盘。剔除无效报价，换月可能产生价差。新浪 GC 为纽约黄金 CFD 报价，可能与交易所期货、国内饰金价格不同。仅供学习，不构成投资建议。</details></footer></main>
-<script src="snapshot.js"></script><script src="intraday.js"></script><script>
+<script src="snapshot.js"></script><script src="intraday.js?v=2"></script><script>
 const $=id=>document.getElementById(id),f=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),cv=$('chart'),g=cv.getContext('2d')
 const pages=window.isPages===true
 const online=location.protocol!=='file:'
 let minuteMode=online,minutes=[],minuteSource='',minuteError=false,minuteBusy=false,cursor=null
-let usdDays=window.seed[0],usdMinutes=[],a=usdDays,n=60,line=0,k=a.length-1,ps='本地快照'
+let rawDays=window.seed[0],usdDays=rawDays,usdMinutes=[],a=usdDays,n=60,line=0,k=a.length-1,daySource=pages?'启动快照':'本地快照'
 const ma=(i,m)=>a.slice(i-m+1,i+1).reduce((s,r)=>s+r[4],0)/m
 function group(id,labels,index,fn,redraw=render){
  $(id).innerHTML=''
@@ -362,9 +362,62 @@ function rateFor(date){
  }
  return null
 }
+// Keep the upstream daily bars separate from the live, derived view.
+let dailyChecked=0,dailyBusy=false,dailyAttempt=0,lastSession,dailyError=false
+let liveDay=false,estimatedDay=false
+function acceptDays(rows,checked,source){
+ if(!Array.isArray(rows)||rows.length<310)throw Error('Incomplete daily series')
+ const date=rows.at(-1)[0],previous=rawDays.at(-1)[0]
+ if(date<previous||(date===previous&&checked<dailyChecked))return false
+ rawDays=rows
+ dailyChecked=checked
+ daySource=source
+ return true
+}
+function syncDay(){
+ const selected=a[k]?.[0],follow=k===a.length-1
+ const view=dailyView(rawDays,usdMinutes)
+ liveDay=view.live
+ estimatedDay=view.estimated
+ usdDays=view.rows
+ k=follow?usdDays.length-1:usdDays.findIndex(row=>row[0]===selected)
+ if(k<Math.max(0,usdDays.length-n))k=usdDays.length-1
+}
+async function updateDays(force){
+ const now=Date.now(),session=tradeDate(now)
+ if(dailyBusy||(!force&&session===lastSession&&now-dailyAttempt<(dailyError?60000:300000)))return
+ dailyBusy=true
+ dailyAttempt=now
+ lastSession=session
+ try{
+   const rows=pages?await publicDays():await getJSON('prices')
+   dailyError=!acceptDays(rows,Date.now(),'新浪日线')
+ }catch{dailyError=true}
+ finally{dailyBusy=false}
+ render()
+}
+function updateQuotes(force=false){
+ return Promise.all([updateMinutes(),updateDays(force)])
+}
+function minuteStamp(){
+ const time=usdMinutes.at(-1)[0]
+ const age=Math.floor((Date.now()-time)/60000)
+ const lag=age>=1440?Math.floor(age/1440)+' 天':age>=60?Math.floor(age/60)+' 小时':age+' 分钟'
+ return beijing(time)+'（北京）'+(age>5?' · '+lag+'前':'')
+}
+function dailyStatus(date){
+ if(liveDay){
+   const method=estimatedDay?'分时暂估':minuteSource==='新浪分时'?'分时同步':'分时快照'
+   return method+(minuteError?'（缓存）':'')+' · '+minuteStamp()+' · 未收盘'
+ }
+ const checked=dailyChecked?' · '+beijing(dailyChecked).slice(5)+' 采集':''
+ const cache=dailyError||dailyChecked&&Date.now()-dailyChecked>30*60000?'（缓存）':''
+ return daySource+cache+checked+' · 行情日期 '+date
+}
 function applyUnit(){
+ syncDay()
  const dailyRates=usdDays.map(row=>rateFor(row[0]))
- const sessionDay=usdMinutes.length?beijing(usdMinutes.at(-1)[0]).slice(0,10):null
+ const sessionDay=usdMinutes.length?(tradeDate(usdMinutes.at(-1)[0])||beijing(usdMinutes[0][0]).slice(0,10)):null
  minuteRate=sessionDay?rateFor(sessionDay):null
  const activeRate=minuteMode&&sessionDay?minuteRate:dailyRates.at(-1)
  const available=dailyRates.every(Boolean)&&(!minuteMode||!sessionDay||minuteRate!==null)
@@ -380,7 +433,7 @@ function applyUnit(){
  $('unitToggle').disabled=!available
  $('unitToggle').setAttribute('aria-pressed',String(inCny))
  $('unitAction').textContent=inCny?'切回美元/盎司':'切换为人民币/克'
- $('analysisUnit').textContent='日线技术面 · '+unit
+ $('analysisUnit').textContent=(liveDay?'盘中日线':'日线技术面')+' · '+unit
  $('lessonUnit').textContent=unit
  $('practiceTitle').textContent=available?'黄金日 K · '+unit:'汇率不足 · '+unit
  $('conversion').textContent=''
@@ -412,7 +465,7 @@ function acceptMinutes(rows, source) {
  if(!rows.every(([t,p,avg],i)=>Number.isFinite(t)&&Number.isFinite(p)&&p>0&&
     (avg===null||Number.isFinite(avg)&&avg>0)&&(!i||t>rows[i-1][0])))return false
  const last=rows.at(-1)[0],prev=usdMinutes.at(-1)?.[0]
- if(last<prev || (last===prev&&minuteSource==='新浪分时'&&source!=='新浪分时'))return false
+ if(last>Date.now()+60000 || last-rows[0][0]>=86400000 || last<prev || (last===prev&&minuteSource==='新浪分时'&&source!=='新浪分时'))return false
  usdMinutes=rows
  minuteSource=source
  return true
@@ -426,18 +479,17 @@ async function updateMinutes(){
    minuteError=false
  }catch{minuteError=true}
  finally{minuteBusy=false}
- if(minuteMode)render()
+ render()
 }
 function showChart(index){
  minuteMode=index===0
  cursor=null
  if(!minuteMode)line=index-1
- if(minuteMode)updateMinutes()
 }
 function renderQuote(){
  applyUnit()
  $('period').textContent=minuteMode?'GC · 分时':'GC · 日线'
- $('quoteLabel').textContent=(minuteMode?'最新分时价':'最新日线报价')+' · '+(inCny?'人民币 / 克':'美元 / 金衡盎司')
+ $('quoteLabel').textContent=(minuteMode?'最新分时价':liveDay?'日 K 盘中价':'最新日线报价')+' · '+(inCny?'人民币 / 克':'美元 / 金衡盎司')
  if(minuteMode&&!minutes.length){
    const waiting=online&&(!minuteError||minuteBusy)
    $('status').textContent=waiting?'正在获取分时数据…':'分时数据暂不可用，可切换至日 K'
@@ -447,16 +499,14 @@ function renderQuote(){
  }
  let [date,,high,low,price]=a.at(-1),base=a.at(-2)[4]
  if(minuteMode){
-   const [time,value]=minutes.at(-1)
+   const [,value]=minutes.at(-1)
    price=value
    base=minutes[0][1]
    const values=minutes.map(r=>r[1])
    high=Math.max(...values)
    low=Math.min(...values)
-   const age=Math.floor((Date.now()-time)/60000)
-   const lag=age>=1440?Math.floor(age/1440)+' 天':age>=60?Math.floor(age/60)+' 小时':age+' 分钟'
-   $('status').textContent=minuteSource+(minuteError?'（缓存）':'')+' · 数据截至 '+beijing(time)+'（北京）'+(age>5?' · '+lag+'前':'')
- }else $('status').textContent='新浪财经 · '+ps+'　行情日期 '+date
+   $('status').textContent=minuteSource+(minuteError?'（缓存）':'')+' · 数据截至 '+minuteStamp()
+ }else $('status').textContent=dailyStatus(date)
  const diff=price-base,sign=diff>=0?'+':''
  $('price').innerHTML='<b class="price">'+f(price)+'</b><b class="'+(diff>=0?'up':'down')+'">'+(minuteMode?'较 '+beijing(minutes[0][0]).slice(11)+' ':'')+sign+f(diff)+' ('+sign+f(diff/base*100)+'%)</b>'
  const prefix=minuteMode?'分时':'日内'
@@ -518,7 +568,9 @@ function draw(){
  let [d,o,h,l,c]=a[k],X=x(k)
  g.setLineDash([4,4]);path([[X,5],[X,H-25]],'#b4a27d');path([[0,y(c)],[W,y(c)]],'#988664')
  g.fillStyle='#664405';g.fillRect(W,y(c)-10,65,20);g.fillStyle='white';g.fillText(f(c),W+6,y(c)+4)
- $('readout').replaceChildren(...[d,'开 '+f(o),'高 '+f(h),'低 '+f(l),'收 '+f(c)].map(text=>{
+ const current=liveDay&&k===a.length-1
+ $('practiceHint').textContent=current?(estimatedDay?'分时暂估':'盘中')+' '+beijing(usdMinutes.at(-1)[0]).slice(11):'点选蜡烛'
+ $('readout').replaceChildren(...[d,'开 '+f(o),'高 '+f(h),'低 '+f(l),(current?'现 ':'收 ')+f(c)].map(text=>{
    const span=document.createElement('span');span.textContent=text;return span
  }))
  $('averages').innerHTML='<b style="color:#4b5671">━ MA20 '+f(ma(k,20))+'</b>　<b style="color:#93431f">━ MA60 '+f(ma(k,60))+'</b>'
@@ -528,8 +580,9 @@ function drawLesson(){
  $('prevBar').disabled=k<=a.length-n
  $('nextBar').disabled=k>=a.length-1
  const [d,o,h,l,c]=a[k]
+ const live=liveDay&&k===a.length-1
  let top=Math.max(o,c),bottom=Math.min(o,c),Y=v=>12+110*(h-v)/(h-l||1)
- $('lesson').innerHTML='<svg viewBox="0 0 135 136" style="color:'+(c>=o?'#d65348':'#158874')+'"><path stroke="currentColor" stroke-width="2" d="M20 12V122"/><rect x="6" y="'+Y(top)+'" width="28" height="'+Math.max(1,Y(bottom)-Y(top))+'" fill="currentColor"/><g fill="#463820" font-size="12">'+[h,top,bottom,l].map((v,i)=>'<path stroke="#bdad8f" d="M35 '+Y(v)+' L49 '+(12+i*36)+'"/><text x="53" y="'+(16+i*36)+'">'+(c>=o?'高收开低':'高开收低')[i]+' '+f(v)+'</text>').join('')+'</g></svg><div><b>'+d+' · '+(c===o?'十字线':c>o?'阳线':'阴线')+'</b><br>实体 '+f(top-bottom)+'，上影 '+f(h-top)+'，下影 '+f(bottom-l)+'。<br>'+(h-top>bottom-l?'上影较长，盘中冲高后有所回落。':'下影不短于上影，留意低位回升能否延续。')+'</div>'
+ $('lesson').innerHTML='<svg viewBox="0 0 135 136" style="color:'+(c>=o?'#d65348':'#158874')+'"><path stroke="currentColor" stroke-width="2" d="M20 12V122"/><rect x="6" y="'+Y(top)+'" width="28" height="'+Math.max(1,Y(bottom)-Y(top))+'" fill="currentColor"/><g fill="#463820" font-size="12">'+[h,top,bottom,l].map((v,i)=>'<path stroke="#bdad8f" d="M35 '+Y(v)+' L49 '+(12+i*36)+'"/><text x="53" y="'+(16+i*36)+'">'+(c>=o?'高收开低':'高开收低')[i].replace('收',live?'现':'收')+' '+f(v)+'</text>').join('')+'</g></svg><div><b>'+d+' · '+(live?'盘中':'')+(c===o?'十字线':c>o?'阳线':'阴线')+'</b><br>实体 '+f(top-bottom)+'，上影 '+f(h-top)+'，下影 '+f(bottom-l)+'。<br>'+(h-top>bottom-l?'上影较长，盘中冲高后有所回落。':'下影不短于上影，留意低位回升能否延续。')+'</div>'
 }
 // Mobile navigation reuses the same canvas, data, selected candle and range.
 const compact=window.matchMedia('(max-width:850px)')
@@ -663,13 +716,7 @@ async function updatePages(){
    if(!response.ok)throw Error('Snapshot unavailable')
    const data=await response.json()
    if(data.version!==1||data.created<lastBuild||data.prices.data.length<310)throw Error('Invalid snapshot')
-   const selectedDate=a[k][0],follow=k===a.length-1
-   usdDays=data.prices.data
-   k=follow?usdDays.length-1:usdDays.findIndex(r=>r[0]===selectedDate)
-   if(k<usdDays.length-n)k=usdDays.length-1
-   const collected=data.prices.checked
-   ps=(data.prices.stale?'缓存':'定时快照')+(collected?' · '+beijing(collected).slice(5)+' 采集（北京）':'')
-   if(collected&&Date.now()-collected>30*60000)ps+=' · 已超过 30 分钟'
+   acceptDays(data.prices.data,data.prices.checked||0,data.prices.stale?'日线缓存':'定时快照')
    if(data.intraday?.data?.length)acceptMinutes(data.intraday.data,data.intraday.stale?'上次快照':'定时快照')
    rates={...rates,...data.fx.data}
    fxStatus=data.fx.stale?'（缓存）':''
@@ -681,7 +728,6 @@ async function updatePages(){
    }
    lastBuild=data.created
  }catch{
-   ps='读取快照失败，保留已有行情'
    for(const feed of Object.values(feeds))feed.failed=true
  }finally{
    button.disabled=false
@@ -691,30 +737,21 @@ async function updatePages(){
 }
 async function update(){
  if(!online){alert('本地文件使用快照。请双击 启动.cmd 联网更新。');return}
- if(pages)return Promise.all([updatePages(),updateMinutes()])
+ if(pages)return Promise.all([updatePages(),updateQuotes(true)])
  $('refresh').disabled=true;$('refresh').textContent='更新中'
- const pending=Promise.all([checkNews(true),updateRates(),updateMinutes()])
- try{
-   const v=await getJSON('prices')
-   if(v.at(-1)[0]<a.at(-1)[0])throw Error('Older prices')
-   const day=usdDays[k]?.[0],follow=k===usdDays.length-1
-   usdDays=v;k=follow?v.length-1:v.findIndex(row=>row[0]===day)
-   if(k<v.length-n)k=v.length-1
-   ps='已获取'
- }catch{ps='刷新失败 · 缓存'}
- render()
- await pending
+ await Promise.all([checkNews(true),updateRates(),updateQuotes(true)])
  $('refresh').disabled=false;$('refresh').textContent='↻ 刷新'
 }
 $('refresh').onclick=update
 syncLayout();renderNews()
 if(online){
- if(pages)$('mode').textContent='分时图每 30 秒检查一次新浪报价，失败时保留最近数据。日线、汇率和新闻使用定时快照，发布可能延迟。'
+ $('mode').textContent='前台每 30 秒检查分时，约每 5 分钟核对新浪日线。盘中「现」为分钟价，日 K 暂缺时用分时估算，历史日线以新浪数据为准。'+(pages?'直连失败时使用缓存。汇率和新闻取自定时快照。':'')
  update()
  const poll=()=>{if(!document.hidden)pages?updatePages():checkNews()}
  setInterval(poll,pages?60000:10000)
- setInterval(()=>{if(!document.hidden&&minuteMode)updateMinutes()},30000)
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&minuteMode)updateMinutes()})
+ const pollQuotes=()=>{if(!document.hidden)updateQuotes()}
+ setInterval(pollQuotes,30000)
+ document.addEventListener('visibilitychange',pollQuotes)
  document.addEventListener('visibilitychange',poll)
 }
 </script></html>
