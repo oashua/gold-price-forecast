@@ -2,9 +2,10 @@ const fs=require('node:fs'),http=require('node:http'),run=require('node:util').p
 process.chdir(__dirname)
 const {getMarket,curl}=require('./market.cjs')
 const {minuteURL,parseMinuteResponse,dailyURL,parseDailyRows}=require('./intraday.js')
+const MINUTE_CACHE_MS=5000
 let minuteCache,minutePending
 async function loadMinutes(){
- if(minuteCache && Date.now()-minuteCache.time<15000)return minuteCache.data
+ if(minuteCache && Date.now()-minuteCache.time<MINUTE_CACHE_MS)return minuteCache.data
  if(!minutePending){
   minutePending=run(curl,['-fsSL','--max-time','10',minuteURL]).then(({stdout})=>{
     const data=parseMinuteResponse(stdout)

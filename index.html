@@ -338,6 +338,7 @@ footer{padding:22px 0 40px}
 <footer class="muted"><details id="sources" open><summary>数据来源与说明 · 行情可能延迟，仅供学习</summary><div id="mode"></div><a href="https://finance.sina.com.cn/futures/quotes/GC.shtml">新浪财经 GC ↗</a> · <a href="https://www.cmegroup.com/markets/metals/precious/gold.html">CME 合约资料 ↗</a>　人民币参考价按每金衡盎司 31.1034768 克折算，使用当日或此前 7 天内最近的欧洲央行汇率。行情可能延迟，最新日线可能未收盘。剔除无效报价，换月可能产生价差。新浪 GC 为纽约黄金 CFD 报价，可能与交易所期货、国内饰金价格不同。仅供学习，不构成投资建议。</details></footer></main>
 <script src="snapshot.js"></script><script src="intraday.js?v=2"></script><script>
 const $=id=>document.getElementById(id),f=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),cv=$('chart'),g=cv.getContext('2d')
+const QUOTE_POLL_MS=10000
 const pages=window.isPages===true
 const online=location.protocol!=='file:'
 let minuteMode=online,minutes=[],minuteSource='',minuteError=false,minuteBusy=false,cursor=null
@@ -745,12 +746,12 @@ async function update(){
 $('refresh').onclick=update
 syncLayout();renderNews()
 if(online){
- $('mode').textContent='前台每 30 秒检查分时，约每 5 分钟核对新浪日线。盘中「现」为分钟价，日 K 暂缺时用分时估算，历史日线以新浪数据为准。'+(pages?'直连失败时使用缓存。汇率和新闻取自定时快照。':'')
+ $('mode').textContent='前台每 '+(QUOTE_POLL_MS/1000)+' 秒检查分时，约每 5 分钟核对新浪日线。盘中「现」为分钟价，日 K 暂缺时用分时估算，历史日线以新浪数据为准。'+(pages?'直连失败时使用缓存。汇率和新闻取自定时快照。':'')
  update()
  const poll=()=>{if(!document.hidden)pages?updatePages():checkNews()}
  setInterval(poll,pages?60000:10000)
  const pollQuotes=()=>{if(!document.hidden)updateQuotes()}
- setInterval(pollQuotes,30000)
+ setInterval(pollQuotes,QUOTE_POLL_MS)
  document.addEventListener('visibilitychange',pollQuotes)
  document.addEventListener('visibilitychange',poll)
 }
